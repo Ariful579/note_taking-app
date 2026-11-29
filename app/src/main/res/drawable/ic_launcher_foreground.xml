@@ -4,24 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- fountain-pen nib -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M41,42 C41,34 47,28 54,22 C61,28 67,34 67,42 L62,62 L54,78 L46,62 Z" />
-    <!-- slit -->
-    <path
-        android:pathData="M54,54 L54,74"
-        android:strokeColor="#FF3B5BDB"
-        android:strokeWidth="2.4"
-        android:strokeLineCap="round" />
-    <!-- breather hole -->
-    <path
-        android:fillColor="#FF3B5BDB"
-        android:pathData="M54,45.6 a3.4,3.4 0 1,0 0.01,0 Z" />
-    <!-- ink swoosh -->
-    <path
-        android:pathData="M37,86 C46,81 57,91 71,84"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round" />
+    <!-- notebook page with folded corner -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M37,26 L58,26 L71,39 L71,76 Q71,80 67,80 L37,80 Q33,80 33,76 L33,30 Q33,26 37,26 Z" />
+    <path android:fillColor="#FFCBD5E1" android:pathData="M58,26 L58,35 Q58,39 62,39 L71,39 Z" />
+    <!-- ruled lines -->
+    <path android:pathData="M40,48 L64,48 M40,56 L64,56 M40,64 L54,64"
+        android:strokeColor="#FF94A3B8" android:strokeWidth="2" android:strokeLineCap="round" />
+    <!-- pencil -->
+    <group android:rotation="40" android:pivotX="70" android:pivotY="64">
+        <path android:fillColor="#FFFB7185" android:pathData="M65.5,43 Q65.5,40 68.5,40 L71.5,40 Q74.5,40 74.5,43 L74.5,47 L65.5,47 Z" />
+        <path android:fillColor="#FF94A3B8" android:pathData="M65.5,47 L74.5,47 L74.5,50 L65.5,50 Z" />
+        <path android:fillColor="#FFFBBF24" android:pathData="M65.5,50 L74.5,50 L74.5,72 L65.5,72 Z" />
+        <path android:fillColor="#FFF59E0B" android:pathData="M70,50 L74.5,50 L74.5,72 L70,72 Z" />
+        <path android:fillColor="#FFFDE68A" android:pathData="M65.5,72 L74.5,72 L70,83 Z" />
+        <path android:fillColor="#FF1E293B" android:pathData="M68.2,79.4 L71.8,79.4 L70,83 Z" />
+    </group>
 </vector>

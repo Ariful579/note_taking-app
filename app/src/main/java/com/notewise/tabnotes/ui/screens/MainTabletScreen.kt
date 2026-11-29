@@ -1144,46 +1144,6 @@ fun MainTabletScreen(
                                     }
                                 }
 
-                                // 9. Floating page navigator: appears only while scrolling / changing page, then fades away
-                                var navVisible by remember { mutableStateOf(false) }
-                                LaunchedEffect(editorState.pageIndex, panOffset, zoom) {
-                                    navVisible = true
-                                    delay(1800)
-                                    navVisible = false
-                                }
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = navVisible,
-                                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
-                                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 24.dp)
-                                ) {
-                                    PageNavigator(
-                                        currentPage = editorState.pageIndex,
-                                        totalPages = editorState.pageCount,
-                                        onPreviousPage = {
-                                            val prevIdx = (editorState.pageIndex - 1).coerceAtLeast(0)
-                                            editorViewModel.goToPage(prevIdx)
-                                            val targetPanY = (maxPanY - prevIdx * pageStride * zoom).coerceIn(minPanY, maxPanY)
-                                            coroutineScope.launch {
-                                                androidx.compose.animation.core.Animatable(panOffset.y).animateTo(targetPanY, androidx.compose.animation.core.tween(350)) {
-                                                    panOffset = Offset(panOffset.x, this.value)
-                                                }
-                                            }
-                                        },
-                                        onNextPage = {
-                                            val nextIdx = (editorState.pageIndex + 1).coerceAtMost(editorState.pageCount - 1)
-                                            editorViewModel.goToPage(nextIdx)
-                                            val targetPanY = (maxPanY - nextIdx * pageStride * zoom).coerceIn(minPanY, maxPanY)
-                                            coroutineScope.launch {
-                                                androidx.compose.animation.core.Animatable(panOffset.y).animateTo(targetPanY, androidx.compose.animation.core.tween(350)) {
-                                                    panOffset = Offset(panOffset.x, this.value)
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
                             }
 
                             // 2. Right-Hand Slide-Out Vertical Page Thumbnail Strip (matching uploaded photo!)
