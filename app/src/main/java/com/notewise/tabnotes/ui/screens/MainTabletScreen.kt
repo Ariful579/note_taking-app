@@ -81,6 +81,9 @@ fun MainTabletScreen(
 
     // Zoom and pan state for canvas multi-touch gestures
     var zoom by remember { mutableFloatStateOf(1.0f) }
+    // Zoom lock: when on (default) hand/finger touches can never pinch-zoom or two-finger-pan the page
+    var isZoomLocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    var showClearPageConfirm by remember { mutableStateOf(false) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
 
     // Dialog & UI interaction states
@@ -230,7 +233,10 @@ fun MainTabletScreen(
                                 Toast.makeText(context, "Paper size: ${size.displayName}", Toast.LENGTH_SHORT).show()
                             },
                             onToggleFullscreen = { editorViewModel.toggleFullscreen() },
-                            onTogglePinToolbar = { editorViewModel.toggleToolbarPin() },
+                            onTogglePinToolbar = {
+                                isToolbarExpandedWhenUnpinned = false
+                                editorViewModel.toggleToolbarPin()
+                            },
                             onSharePdf = {
                                 editorState.activeNotebook?.let { nb ->
                                     val completePages = editorViewModel.getCompletePagesForExport()
@@ -301,9 +307,12 @@ fun MainTabletScreen(
                                     },
                                     onUndo = { editorViewModel.undo() },
                                     onRedo = { editorViewModel.redo() },
-                                    onClearPage = { editorViewModel.clearCurrentPage() },
+                                    onClearPage = { showClearPageConfirm = true },
                                     onToggleStylusMode = { editorViewModel.toggleStylusOnlyMode() },
-                                    onTogglePin = { editorViewModel.toggleToolbarPin() },
+                                    onTogglePin = {
+                                        isToolbarExpandedWhenUnpinned = false
+                                        editorViewModel.toggleToolbarPin()
+                                    },
                                     onAddImage = { imagePickerLauncher.launch("image/*") },
                                     onImportPdf = { pdfPickerLauncher.launch("application/pdf") }
                                 )
@@ -443,6 +452,7 @@ fun MainTabletScreen(
                                     highlighterAlpha = editorState.highlighterAlpha,
                                     isStylusOnlyMode = editorState.isStylusOnlyMode,
                                     isMagicAiEnabled = editorState.isMagicAiEnabled,
+                                    isZoomLocked = isZoomLocked,
                                     zoom = zoom,
                                     panOffset = panOffset,
                                     selectedStrokeIds = editorState.selectedStrokeIds,
@@ -459,7 +469,10 @@ fun MainTabletScreen(
                                     onSwitchPage = { newIdx ->
                                         editorViewModel.goToPage(newIdx)
                                     },
-                                    onAddStroke = { editorViewModel.addStroke(it) },
+                                    onAddStroke = {
+                                        editorViewModel.addStroke(it)
+                                        if (!editorState.isToolbarPinned) isToolbarExpandedWhenUnpinned = false
+                                    },
                                     onEraseAt = { pt, radius -> editorViewModel.eraseStrokesAt(pt, radius) },
                                     onStartErase = { editorViewModel.startEraseSession() },
                                     onEndErase = { editorViewModel.endEraseSession() },
@@ -968,13 +981,33 @@ fun MainTabletScreen(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        // Zoom Lock: stops hand touches from zooming / moving the page while you write
+                                        IconButton(
+                                            onClick = {
+                                                isZoomLocked = !isZoomLocked
+                                                Toast.makeText(
+                                                    context,
+                                                    if (isZoomLocked) "Zoom locked - hand touches can't zoom the page" else "Zoom unlocked - pinch to zoom",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isZoomLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                                                contentDescription = if (isZoomLocked) "Unlock zoom" else "Lock zoom",
+                                                tint = if (isZoomLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
                                         // Zoom Out [-]
                                         IconButton(
                                             onClick = {
                                                 val newZoom = (zoom * 0.82f).coerceIn(0.25f, 5.0f)
                                                 zoom = newZoom
                                             },
-                                            modifier = Modifier.size(26.dp)
+                                            modifier = Modifier.size(34.dp)
                                         ) {
                                             Icon(Icons.Default.Remove, contentDescription = "Zoom Out", modifier = Modifier.size(16.dp))
                                         }
@@ -999,7 +1032,7 @@ fun MainTabletScreen(
                                                 val newZoom = (zoom * 1.20f).coerceIn(0.25f, 5.0f)
                                                 zoom = newZoom
                                             },
-                                            modifier = Modifier.size(26.dp)
+                                            modifier = Modifier.size(34.dp)
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = "Zoom In", modifier = Modifier.size(16.dp))
                                         }
@@ -1011,7 +1044,7 @@ fun MainTabletScreen(
                                                     zoom = 1.0f
                                                     panOffset = Offset.Zero
                                                 },
-                                                modifier = Modifier.size(26.dp)
+                                                modifier = Modifier.size(34.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Refresh,
@@ -1270,6 +1303,22 @@ fun MainTabletScreen(
     }
 
     // Rename Notebook Dialog
+    if (showClearPageConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearPageConfirm = false },
+            title = { Text("Clear this page?") },
+            text = { Text("All ink, text and images on this page will be removed. Your ink can be brought back with Undo.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    editorViewModel.clearCurrentPage()
+                    showClearPageConfirm = false
+                    Toast.makeText(context, "Page cleared", Toast.LENGTH_SHORT).show()
+                }) { Text("Clear page", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { showClearPageConfirm = false }) { Text("Cancel") } }
+        )
+    }
+
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },

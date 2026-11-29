@@ -193,9 +193,9 @@ fun NotebookHeader(
                     modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
-                        imageVector = if (isToolbarPinned) Icons.Default.PushPin else Icons.Default.HorizontalRule,
+                        imageVector = Icons.Default.PushPin,
                         contentDescription = if (isToolbarPinned) "Unpin Toolbar" else "Pin Toolbar",
-                        tint = if (isToolbarPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        tint = if (isToolbarPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
                         modifier = Modifier.size(18.dp)
                     )
                 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke as CanvasStroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -35,6 +36,7 @@ fun InkCanvas(
     highlighterAlpha: Float,
     isStylusOnlyMode: Boolean,
     isMagicAiEnabled: Boolean,
+    isZoomLocked: Boolean = false,
     zoom: Float = 1.0f,
     panOffset: Offset = Offset.Zero,
     selectedStrokeIds: Set<String> = emptySet(),
@@ -85,6 +87,9 @@ fun InkCanvas(
     val currentStrokeWidth by rememberUpdatedState(strokeWidth)
     val currentSelectedTool by rememberUpdatedState(selectedTool)
     val currentIsStylusOnlyMode by rememberUpdatedState(isStylusOnlyMode)
+    val currentZoomLocked by rememberUpdatedState(isZoomLocked)
+    // Time of the last pen contact/hover; finger touches right after it are treated as the resting palm
+    val lastStylusMs = remember { longArrayOf(0L) }
     val currentActivePageIndex by rememberUpdatedState(activePageIndex)
     val currentPageCount by rememberUpdatedState(pageCount)
     val currentPaperHeight by rememberUpdatedState(paperHeight)
@@ -95,6 +100,16 @@ fun InkCanvas(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        if (e.changes.any { it.type == PointerType.Stylus || it.type == PointerType.Eraser }) {
+                            lastStylusMs[0] = System.currentTimeMillis()
+                        }
+                    }
+                }
+            }
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     var isTransforming = false
                     var prevDistance = 0f
@@ -102,6 +117,16 @@ fun InkCanvas(
 
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     val isStylus = firstDown.type == PointerType.Stylus
+                    // Palm rejection: a finger touching while the pen is near / was just used is the resting hand
+                    val isPalm = !isStylus && (System.currentTimeMillis() - lastStylusMs[0] < 1200L)
+                    if (isPalm) {
+                        firstDown.consume()
+                        do {
+                            val ev = awaitPointerEvent()
+                            ev.changes.forEach { it.consume() }
+                        } while (ev.changes.any { it.pressed })
+                        return@awaitEachGesture
+                    }
                     // If touch starts in the right edge thumb zone (last 48px), treat as one-handed edge scroll
                     val isRightEdgeZone = firstDown.position.x >= (size.width - 48f)
                     // If stylus mode is active (default) or touch starts in edge zone, finger scrolls/moves page
@@ -147,7 +172,11 @@ fun InkCanvas(
 
                         do {
                             val event = awaitPointerEvent()
-                            val activePointers = event.changes.filter { it.pressed }
+                            if (isStylus) {
+                                lastStylusMs[0] = System.currentTimeMillis()
+                                event.changes.filter { it.type != PointerType.Stylus }.forEach { it.consume() }
+                            }
+                            val activePointers = event.changes.filter { it.pressed && (!isStylus || it.type == PointerType.Stylus) }
 
                             if (activePointers.size >= 2) {
                                 // Multi-touch hand gesture: Pinch to Zoom and Pan
@@ -155,6 +184,10 @@ fun InkCanvas(
                                 livePoints = emptyList()
                                 eraserPosition = null
 
+                                if (currentZoomLocked) {
+                                    event.changes.forEach { it.consume() }
+                                    continue
+                                }
                                 val p1 = activePointers[0].position
                                 val p2 = activePointers[1].position
                                 val currentDist = hypot(p1.x - p2.x, p1.y - p2.y)
@@ -344,7 +377,7 @@ fun InkCanvas(
 
                     // 1b. Draw Selection Bounding Box & Highlight for Selected Strokes on active page
                     if (p == activePageIndex) {
-                        val selectedStrokes = strokes.filter { it.id in selectedStrokeIds }
+                        val selectedStrokes = if (selectedStrokeIds.isEmpty()) emptyList<Stroke>() else strokes.filter { it.id in selectedStrokeIds }
                         if (selectedStrokes.isNotEmpty()) {
                             var minX = Float.MAX_VALUE
                             var minY = Float.MAX_VALUE
@@ -562,13 +595,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSmoothStroke(
     }
 
     val isHighlighter = stroke.toolType == ToolType.HIGHLIGHTER
-    val isShape = stroke.toolType in listOf(
+    // (no per-frame list allocation: this runs for every visible stroke on every frame)
+    val isShape = when (stroke.toolType) {
         ToolType.SHAPE_LINE,
         ToolType.SHAPE_RECTANGLE,
         ToolType.SHAPE_TRIANGLE,
         ToolType.SHAPE_ARROW,
-        ToolType.SHAPE_CIRCLE
-    )
+        ToolType.SHAPE_CIRCLE -> true
+        else -> false
+    }
     val path = StrokePathCache.getPath(stroke)
     val pathEffect = if (isDashedPreview) PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f) else null
 

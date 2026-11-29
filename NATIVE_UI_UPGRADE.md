@@ -15,3 +15,11 @@ Edited files
 
 Not compiled here (no Android SDK in my sandbox). Kotlin syntax of every changed file was checked with kotlinc,
 and ToolIcons.kt was type-checked against Compose API stand-ins. If the GitHub Actions build reports an error, send me the log.
+
+## Round 2: palm / zoom / pin / clear fixes
+- InkCanvas.kt: (1) when a stylus starts a gesture, all other touches are ignored (previously pen + resting palm = "two fingers" = pinch-zoom + pan);
+  (2) finger touches while the pen is hovering/just used (1.2 s) are rejected as palm; (3) new `isZoomLocked` parameter blocks pinch zoom / two-finger pan;
+  (4) removed a per-frame list allocation and an unconditional per-frame filter.
+- MainTabletScreen.kt: zoom-lock button (lock icon) in the zoom pill, locked by default; bigger zoom buttons;
+  Unpin now actually hides the toolbar (the "expanded" flag is reset, and collapses after a stroke); Clear Page asks for confirmation.
+- NotebookHeader.kt: unpinned state keeps the pin icon (dimmed) instead of a dash.
